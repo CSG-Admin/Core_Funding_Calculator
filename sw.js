@@ -1,4 +1,4 @@
-const CACHE_NAME = 'csg-calc-v5';
+const CACHE_NAME = 'csg-calc-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

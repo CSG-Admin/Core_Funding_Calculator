@@ -9,7 +9,6 @@ function buildCalculatorHTML(placeholder) {
                 </div>
             </div>
         </div>
-
         <!-- Main Plan Inputs Card -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
             <!-- Left Column: Participant & Funding -->
@@ -18,7 +17,6 @@ function buildCalculatorHTML(placeholder) {
                     <div class="p-2 bg-blue-50 rounded-lg text-blue-600"><i class="fas fa-user-circle text-xl"></i></div>
                     <h3 class="text-xl font-bold text-gray-800">Plan Details</h3>
                 </div>
-
                 <div class="space-y-5">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div class="group">
@@ -36,7 +34,6 @@ function buildCalculatorHTML(placeholder) {
                             </div>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
                          <div class="group">
                              <label for="totalAvailableFunding" class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 ml-1">Total Core Funding</label>
@@ -60,8 +57,7 @@ function buildCalculatorHTML(placeholder) {
                              </div>
                          </div>
                      </div>
-
-                     <!-- NEW: Remoteness Dropdown -->
+                     <!-- Remoteness Dropdown -->
                      <div class="mb-5 group">
                         <label for="remotenessSelect" class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 ml-1">Location / Remoteness (MMM 1-7)</label>
                         <div class="relative">
@@ -73,9 +69,16 @@ function buildCalculatorHTML(placeholder) {
                             </select>
                             <span class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400"><i class="fas fa-chevron-down"></i></span>
                         </div>
+                        <!-- Unregistered Provider (separate NDIS rates from 01/01/2027) -->
+                        <div class="mt-3 ml-1">
+                            <div class="flex items-center">
+                                <input type="checkbox" id="unregisteredProviderCheckbox" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 transition-colors cursor-pointer">
+                                <label for="unregisteredProviderCheckbox" class="ml-2 text-sm font-medium text-gray-700 cursor-pointer">Unregistered Provider</label>
+                            </div>
+                            <p class="text-xs text-gray-400 mt-1 ml-6">Unregistered provider rates apply to services from 01/01/2027.</p>
+                        </div>
                     </div>
-
-                    <!-- NEW: Category Sub-Budgets Tracking Box -->
+                    <!-- Category Sub-Budgets Tracking Box -->
                     <div class="mb-5 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
                         <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">Category Sub-Budgets (Optional)</label>
                         <p class="text-xs text-gray-400 mb-4 leading-relaxed">Set specific limits to track remaining funds per category in the Plan Summary below.</p>
@@ -91,8 +94,8 @@ function buildCalculatorHTML(placeholder) {
                             </div>
                         </div>
                     </div>
-                     
-                     <!-- Other Expenses Dynamic Section -->
+                           
+                    <!-- Other Expenses Dynamic Section -->
                      <div class="mb-5 bg-gray-50 p-4 rounded-xl border border-gray-100">
                           <div class="flex justify-between items-center mb-3">
                               <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1">Other Expenses</label>
@@ -106,7 +109,6 @@ function buildCalculatorHTML(placeholder) {
                      </div>
                 </div>
             </div>
-
             <!-- Right Column: Schedule & Dates -->
             <div id="planDatesCard" class="p-6 border border-gray-100 rounded-2xl bg-white shadow-lg shadow-gray-200/50 hover:shadow-xl transition-shadow duration-300 flex flex-col">
                 <div class="flex items-center justify-between mb-6 border-b border-gray-100 pb-4">
@@ -120,7 +122,6 @@ function buildCalculatorHTML(placeholder) {
                         <button id="set5YearsBtn" class="px-3 py-1 text-xs font-medium text-gray-600 hover:text-indigo-600 hover:bg-white rounded-md transition-all shadow-sm">3 Yrs</button>
                     </div>
                 </div>
-
                 <div class="grid grid-cols-2 gap-5 mb-4">
                     <div>
                         <label for="periodStartDate" class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 ml-1">Start Date</label>
@@ -139,7 +140,6 @@ function buildCalculatorHTML(placeholder) {
                     </div>
                     
                     <div class="flex items-center gap-2">
-                        <!-- 州份選擇下拉選單 (State Selection Dropdown) -->
                         <select id="stateSelect" class="p-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none text-gray-700 cursor-pointer">
                             <option value="VIC">Victoria (VIC)</option>
                             <option value="NSW">New South Wales (NSW)</option>
@@ -150,23 +150,19 @@ function buildCalculatorHTML(placeholder) {
                             <option value="ACT">ACT</option>
                             <option value="NT">Northern Territory (NT)</option>
                         </select>
-                        <!-- Restored ICS Import Button for Local/Custom Usage -->
                         <button id="importIcsBtn" class="p-1.5 bg-white border border-gray-200 text-blue-600 rounded-lg text-xs font-bold hover:bg-blue-50 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" title="Import Custom .ics">
                             <i class="fas fa-file-import"></i>
                         </button>
                         <input type="file" id="icsFileInput" accept=".ics" class="hidden">
                     </div>
                 </div>
-
                 <div id="durationDisplay" class="text-center text-sm font-medium text-indigo-600 bg-indigo-50 py-2 rounded-lg mb-4"></div>
-
                 <!-- Small Calendar Preview Area -->
                 <div class="flex-grow flex flex-col">
                      <div id="calendarViewContainer" class="flex-grow rounded-xl overflow-hidden border border-gray-200"></div>
                 </div>
             </div>
         </div>
-
         <!-- Schedule Builder CTA -->
         <div class="mb-10 text-center">
             <button id="openRecurringServiceModalBtn" class="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-white transition-all duration-200 bg-gradient-to-r from-blue-600 to-indigo-600 font-lg rounded-2xl hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
@@ -177,19 +173,17 @@ function buildCalculatorHTML(placeholder) {
                 </span>
             </button>
         </div>
-
         <div class="space-y-8">
             <!-- Day View -->
             <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
                  <div id="dailyServiceViewContainer"></div>
             </div>
-
             <!-- Overall Summary -->
             <div id="overallSummarySection" class="bg-white rounded-2xl shadow-lg border border-gray-100 p-0 overflow-hidden">
                 <div class="p-6 border-b border-gray-100 bg-gray-50">
                     <h2 class="text-lg font-bold text-gray-800">Plan Summary</h2>
                 </div>
-                <!-- Container for the new Category Budget Tracking table -->
+                <!-- Container for the Category Budget Tracking table -->
                 <div id="categoryBudgetSummaryContainer" class="p-6 border-b border-gray-100 empty:hidden"></div>
                 <div id="summaryBoxContainer" class="p-6"></div>
                 <div class="bg-gray-900 text-white p-6">
@@ -199,21 +193,19 @@ function buildCalculatorHTML(placeholder) {
                     </div>
                 </div>
             </div>
-
             <!-- Service Log -->
              <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-0 overflow-hidden">
                 <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors" id="toggleServiceLogBtn">
                     <h2 class="text-lg font-bold text-gray-800">Service Log</h2>
                     <div class="flex items-center gap-2">
                          <button id="exportCsvBtn" class="text-gray-500 hover:text-blue-600 p-2 rounded-lg transition-colors" title="Export CSV"><i class="fas fa-file-csv text-lg"></i></button>
-                         <span class="toggle-button-icon text-gray-400">►</span>
+                         <span class="toggle-button-icon text-gray-400">▼</span>
                     </div>
                 </div>
                 <div id="serviceLogCollapsibleContent" class="collapsible-content">
                     <div id="serviceLogContainer" class="p-4 max-h-[500px] overflow-y-auto"></div>
                 </div>
             </div>
-
             <!-- Period Breakdown -->
             <div id="periodBreakdownSection" class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
                 <div class="flex items-center gap-3 mb-6">
@@ -223,7 +215,6 @@ function buildCalculatorHTML(placeholder) {
                 <div id="periodsContainer" class="space-y-6"></div>
             </div>
         </div>
-
         <!-- Overlays -->
         <div id="calcMessageBoxOverlay" class="fixed inset-0 z-[2000] hidden flex-col justify-center items-center backdrop-blur-sm bg-black/40">
             <div id="calcMessageBoxContent" class="bg-white p-8 rounded-2xl shadow-2xl max-w-sm w-full text-center transform transition-all scale-100">
@@ -234,25 +225,31 @@ function buildCalculatorHTML(placeholder) {
                 <button id="calcMessageBoxButton" class="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 px-4 rounded-xl transition-colors">OK</button>
             </div>
         </div>
-
         <!-- Add/Edit Single Service Modal -->
         <div id="scheduleModalOverlay" class="fixed inset-0 z-[1300] hidden flex-col justify-center items-center backdrop-blur-sm bg-black/40">
             <div id="scheduleModalContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
                 <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
                     <h3 id="scheduleModalTitle" class="text-lg font-bold text-gray-800">Manage Service</h3>
-                    <div class="h-1 w-12 bg-gray-300 rounded-full"></div>
+                    <button id="closeScheduleModalBtn" class="h-8 w-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 transition-colors" title="Close">&times;</button>
                 </div>
                 <div class="p-6 space-y-5">
                     <input type="hidden" id="modalSlotDay">
                     <input type="hidden" id="modalSlotHour">
                     <input type="hidden" id="modalServiceId">
                     <input type="hidden" id="modalContext" value="">
-                    
-                    <div>
+
+                    <!-- Short Term Accommodation toggle (Day View only) -->
+                    <div id="modalStaToggleContainer" style="display: none;">
+                        <label class="flex items-center gap-3 p-3 bg-gray-50 border border-gray-200 rounded-xl cursor-pointer">
+                            <input type="checkbox" id="modalStaCheckbox" class="form-checkbox h-5 w-5 text-teal-600 rounded">
+                            <span class="text-sm font-semibold text-gray-700"><i class="fas fa-hotel text-teal-600 mr-1"></i> Short Term Accommodation</span>
+                        </label>
+                    </div>
+                    <div id="modalServiceTypeGroup">
                         <label for="modalServiceType" class="block text-sm font-semibold text-gray-700 mb-2">Service Type</label>
                         <select id="modalServiceType" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                            <!-- Options Split below -->
                             <option value="Self-Care Activities">Self-Care Activities</option>
+                            <option value="Self-Care Activities - High Intensity">Self-Care Activities - High Intensity</option>
                             <option value="Social and Community Access">Social and Community Access</option>
                             <option value="Night-Time Sleepover">Night Sleepover</option>
                             <option value="House Cleaning">House Cleaning</option>
@@ -264,7 +261,6 @@ function buildCalculatorHTML(placeholder) {
                             <option value="Provider Travel - Non Labour Cost">Provider Travel - Non Labour Cost ($1.00/km)</option>
                         </select>
                     </div>
-
                     <div id="modalWeeklyFields" class="space-y-4">
                         <div class="grid grid-cols-2 gap-4">
                             <div>
@@ -286,7 +282,7 @@ function buildCalculatorHTML(placeholder) {
                             </select>
                         </div>
                         
-                         <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <label for="modalRatio" class="block text-sm font-semibold text-gray-700 mb-2">Support Ratio</label>
                                 <select id="modalRatio" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm">
@@ -300,7 +296,6 @@ function buildCalculatorHTML(placeholder) {
                             </div>
                         </div>
                     </div>
-
                     <!-- Manual Fields (Consumable/Transport) -->
                     <div id="modalManualFields" style="display: none;" class="space-y-4">
                          <div class="grid grid-cols-2 gap-4">
@@ -314,7 +309,6 @@ function buildCalculatorHTML(placeholder) {
                             </div>
                         </div>
                     </div>
-
                     <!-- Travel Fields (Travel) -->
                     <div id="modalTravelFields" style="display: none;" class="space-y-4">
                         <div class="grid grid-cols-2 gap-4">
@@ -334,7 +328,28 @@ function buildCalculatorHTML(placeholder) {
                             </div>
                         </div>
                     </div>
-
+                    <!-- Short Term Accommodation Fields -->
+                    <div id="modalStaFields" style="display: none;" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="modalStaStart" class="block text-sm font-semibold text-gray-700 mb-2">Start Date &amp; Time</label>
+                                <input type="datetime-local" id="modalStaStart" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" step="900">
+                            </div>
+                            <div>
+                                <label for="modalStaEnd" class="block text-sm font-semibold text-gray-700 mb-2">End Date &amp; Time</label>
+                                <input type="datetime-local" id="modalStaEnd" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm" step="900">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="modalStaRemoteness" class="block text-sm font-semibold text-gray-700 mb-2">Remoteness</label>
+                            <select id="modalStaRemoteness" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm">
+                                <option value="National">National (Standard MMM 1-5)</option>
+                                <option value="Remote">Remote (MMM 6)</option>
+                                <option value="Very Remote">Very Remote (MMM 7)</option>
+                            </select>
+                        </div>
+                        <div id="modalStaPreview" class="p-4 bg-gray-50 border border-gray-200 rounded-xl text-sm max-h-[40vh] overflow-y-auto"></div>
+                    </div>
                 </div>
                 <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-between items-center">
                     <button id="deleteServiceBtn" class="text-red-500 hover:text-red-700 font-semibold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors">Delete</button>
@@ -345,7 +360,6 @@ function buildCalculatorHTML(placeholder) {
                 </div>
             </div>
         </div>
-
         <!-- Recurring Service Modal -->
         <div id="recurringServiceModalOverlay" class="fixed inset-0 z-[1200] hidden flex-col justify-center items-center backdrop-blur-sm bg-black/40">
             <div id="recurringServiceModalContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
@@ -364,12 +378,12 @@ function buildCalculatorHTML(placeholder) {
                         </div>
                         
                         <div id="addMultiDayFormContent" class="space-y-4">
-                            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4"> 
-                                <div class="col-span-2 lg:col-span-2">
+                            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4">
+                                 <div class="col-span-2 lg:col-span-2">
                                     <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Service Type</label>
                                     <select id="multiDayServiceType" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white">
-                                        <!-- Options split below -->
                                         <option value="Self-Care Activities">Self-Care Activities</option>
+                                        <option value="Self-Care Activities - High Intensity">Self-Care Activities - High Intensity</option>
                                         <option value="Social and Community Access">Social and Community Access</option>
                                         <option value="Night-Time Sleepover">Night Sleepover</option>
                                         <option value="House Cleaning">House Cleaning</option>
@@ -402,7 +416,6 @@ function buildCalculatorHTML(placeholder) {
                                      <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">KM</label>
                                      <input type="number" id="multiDayKm" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="0" step="0.1">
                                 </div>
-
                                 <div><label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Rate ($)</label><input type="text" id="multiDayRate" class="currency-input w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm" placeholder="Auto"></div>
                             </div>
                             
@@ -430,7 +443,6 @@ function buildCalculatorHTML(placeholder) {
                             </div>
                         </div>
                     </div>
-
                     <!-- Weekly Table Card -->
                     <div class="p-6 border border-gray-100 rounded-2xl bg-white shadow-sm">
                         <div class="flex justify-between items-center mb-4">
@@ -446,7 +458,7 @@ function buildCalculatorHTML(placeholder) {
                         </div>
                         <p class="text-xs text-center text-gray-400">Click and drag to select time ranges. Click existing blocks to edit.</p>
                         
-                        <!-- NEW WEEKLY SUMMARY SECTION -->
+                        <!-- WEEKLY SUMMARY SECTION -->
                         <div id="weeklySummaryContainer" class="mt-8 pt-6 border-t border-gray-100" style="display:none;">
                             <h4 class="text-sm font-bold text-gray-800 mb-4">Recurring Support Summary</h4>
                             <div class="overflow-hidden rounded-xl border border-gray-200">

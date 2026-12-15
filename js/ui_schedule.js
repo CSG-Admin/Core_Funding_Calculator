@@ -251,7 +251,7 @@ function renderDailyServices() {
             totalDayCost += inst.cost;
 
             html += `
-                <tr class="hover:bg-gray-50 transition-colors group">
+                <tr class="hover:bg-gray-50 transition-colors group${inst.staStayId ? ' cursor-pointer' : ''}"${inst.staStayId ? ` data-sta-stay-id="${inst.staStayId}" title="Click to edit this stay"` : ''}>
                     <td class="px-4 py-3">
                         <div class="font-medium text-gray-800">${inst.description}</div>
                         <div class="text-[10px] text-blue-500">${getRateTypeSuffix(inst.rateType)}</div>

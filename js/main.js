@@ -133,11 +133,18 @@ function initializeCalculator() {
         remotenessSelect.value = appState.remoteness;
     }
 
+    // Set initial provider type
+    const unregisteredCheckbox = document.getElementById('unregisteredProviderCheckbox');
+    if (unregisteredCheckbox) {
+        unregisteredCheckbox.checked = !!appState.isUnregisteredProvider;
+    }
+
     autoLoadHolidays(appState.selectedState || 'VIC');
 }
 
 // --- NEW FUNCTION: Auto-load ICS file from the server based on state ---
-async function autoLoadHolidays(stateCode) {
+// keepDates: holiday dates to keep as well (the dates saved in a loaded plan)
+async function autoLoadHolidays(stateCode, keepDates = []) {
     if (!stateCode) return;
     try {
         // 讀取對應州份的檔案，例如 holidays_vic.ics (Load corresponding state file)
@@ -149,13 +156,13 @@ async function autoLoadHolidays(stateCode) {
             
             if (parsedDates.length > 0) {
                 // 替換現有的假期日期 (Replace instead of append so changing state clears old dates)
-                appState.importedHolidays = parsedDates;
+                appState.importedHolidays = [...new Set([...parsedDates, ...keepDates])];
                 console.log(`Successfully auto-loaded ${parsedDates.length} holidays for ${stateCode}.`);
                 renderAll();
             }
         } else {
             console.log(`No holidays_${stateCode.toLowerCase()}.ics file found. Using empty holidays.`);
-            appState.importedHolidays = [];
+            appState.importedHolidays = [...keepDates];
             renderAll();
         }
     } catch (error) {
@@ -236,6 +243,15 @@ function setupEventListeners() {
         remotenessSelectEl.addEventListener('change', (e) => {
             appState.remoteness = e.target.value;
             debouncedGenerate();
+        });
+    }
+
+    // --- Unregistered Provider Tick Box (unregistered rates from 01/01/2027) ---
+    const unregisteredCheckboxEl = document.getElementById('unregisteredProviderCheckbox');
+    if (unregisteredCheckboxEl) {
+        unregisteredCheckboxEl.addEventListener('change', (e) => {
+            appState.isUnregisteredProvider = e.target.checked;
+            renderAll(); // Rates only - funding periods (and any edited period amounts) stay as they are
         });
     }
 
@@ -428,9 +444,17 @@ function setupEventListeners() {
         if (block) {
             const instanceId = block.dataset.instanceId;
             const instance = appState.allServiceInstances.find(inst => inst.instanceId === instanceId);
-            if (instance) {
+            if (instance && instance.staStayId) {
+                openScheduleModal(null, null, instance.staStayId, null, 'edit-sta');
+            } else if (instance) {
                 openScheduleModal(null, null, null, null, 'edit-instance', instance);
             }
+            return;
+        }
+
+        const staRow = e.target.closest('[data-sta-stay-id]');
+        if (staRow) {
+            openScheduleModal(null, null, staRow.dataset.staStayId, null, 'edit-sta');
         }
     });
 
@@ -471,6 +495,7 @@ function setupModalListeners() {
     // Schedule Modal (Add/Edit)
     const scheduleModal = document.getElementById('scheduleModalOverlay');
     document.getElementById('cancelModalBtn').addEventListener('click', closeScheduleModal);
+    document.getElementById('closeScheduleModalBtn').addEventListener('click', closeScheduleModal);
     scheduleModal.addEventListener('click', (e) => {
         if(e.target === scheduleModal) closeScheduleModal();
     });
@@ -515,16 +540,140 @@ function setupModalListeners() {
 
     document.getElementById('modalStartTime').addEventListener('change', updateModalRatePlaceholder);
     document.getElementById('modalSlotDay').addEventListener('change', updateModalRatePlaceholder);
+
+    // Short Term Accommodation toggle & live preview
+    document.getElementById('modalStaCheckbox').addEventListener('change', applyStaToggle);
+    ['modalStaStart', 'modalStaEnd', 'modalStaRemoteness'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', renderStaPreview);
+        el.addEventListener('change', renderStaPreview);
+    });
+}
+
+// --- Short Term Accommodation (Day View Add Service) ---
+function isStaModalActive() {
+    return document.getElementById('modalStaToggleContainer').style.display !== 'none'
+        && document.getElementById('modalStaCheckbox').checked;
+}
+
+function applyStaToggle() {
+    const isSta = document.getElementById('modalStaCheckbox').checked;
+    document.getElementById('modalServiceTypeGroup').style.display = isSta ? 'none' : 'block';
+    document.getElementById('modalStaFields').style.display = isSta ? 'block' : 'none';
+    if (isSta) {
+        document.getElementById('modalWeeklyFields').style.display = 'none';
+        document.getElementById('modalManualFields').style.display = 'none';
+        document.getElementById('modalTravelFields').style.display = 'none';
+        renderStaPreview();
+    } else {
+        // Restore the normal fields for the selected service type
+        document.getElementById('modalServiceType').dispatchEvent(new Event('change'));
+    }
+}
+
+function toDateTimeLocalString(d) {
+    return `${calcFormatDate(d)}T${staTimeString(d)}`;
+}
+
+function getStaStayFromModal() {
+    return {
+        id: document.getElementById('modalServiceId').value || 'preview',
+        start: document.getElementById('modalStaStart').value,
+        end: document.getElementById('modalStaEnd').value,
+        remoteness: document.getElementById('modalStaRemoteness').value
+    };
+}
+
+function renderStaPreview() {
+    const previewEl = document.getElementById('modalStaPreview');
+    const instances = buildStaStayInstances(getStaStayFromModal());
+    if (instances.length === 0) {
+        previewEl.innerHTML = '<p class="text-gray-400 italic">Enter a Start and End Date &amp; Time (end must be after start).</p>';
+        return;
+    }
+
+    const typeOrder = [STA_TYPES.standard, STA_TYPES.sleepover, STA_TYPES.participant, STA_TYPES.worker];
+    const labels = {
+        [STA_TYPES.standard]: 'Standard',
+        [STA_TYPES.sleepover]: 'Sleepover',
+        [STA_TYPES.participant]: 'Participant Accommodation',
+        [STA_TYPES.worker]: 'Support Worker Accommodation'
+    };
+    const groups = {};
+    let total = 0;
+    let hasZeroRate = false;
+    instances.forEach(inst => {
+        const key = `${inst.description}_${inst.rateType}_${inst.rate}`;
+        if (!groups[key]) {
+            groups[key] = { type: inst.description, label: `${labels[inst.description]} ${getRateTypeSuffix(inst.rateType)}`.trim(), rate: inst.rate, qty: 0, cost: 0 };
+        }
+        const hoursMatch = inst.details.match(/\(([\d\.]+) hrs\)/);
+        groups[key].qty += (inst.description === STA_TYPES.standard && hoursMatch) ? parseFloat(hoursMatch[1]) : 1;
+        groups[key].cost += inst.cost;
+        total += inst.cost;
+        if (inst.cost === 0) hasZeroRate = true;
+    });
+
+    const qtyText = (g) => {
+        if (g.type === STA_TYPES.standard) return `${g.qty.toFixed(2)} hrs`;
+        if (g.type === STA_TYPES.sleepover) return `${g.qty} night${g.qty === 1 ? '' : 's'}`;
+        return `${g.qty} day${g.qty === 1 ? '' : 's'}`;
+    };
+    const rows = Object.values(groups)
+        .sort((a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type))
+        .map(g => `
+            <div class="flex justify-between gap-3 py-1">
+                <span class="text-gray-700">${g.label} <span class="text-xs text-gray-400">${qtyText(g)} × ${g.rate}</span></span>
+                <span class="font-medium text-gray-800 whitespace-nowrap">${formatNumber(g.cost, true)}</span>
+            </div>`).join('');
+
+    const midnights = instances.filter(inst => inst.description === STA_TYPES.participant).length;
+    const planStart = document.getElementById('periodStartDate').value;
+    const planEnd = document.getElementById('periodEndDate').value;
+    const outsidePlan = instances.some(inst => {
+        const d = calcFormatDate(inst.date);
+        return (planStart && d < planStart) || (planEnd && d > planEnd);
+    });
+
+    previewEl.innerHTML = `
+        <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Estimated Cost · ${midnights} midnight${midnights === 1 ? '' : 's'} crossed</div>
+        <div class="divide-y divide-gray-200">${rows}</div>
+        <div class="flex justify-between pt-2 mt-1 border-t border-gray-200 font-bold">
+            <span class="text-gray-800">Total</span>
+            <span class="text-teal-600">${formatNumber(total, true)}</span>
+        </div>
+        ${hasZeroRate ? '<p class="text-xs text-amber-600 mt-2">Dates before 01/07/2026 have no Short Term Accommodation rate ($0).</p>' : ''}
+        ${outsidePlan ? '<p class="text-xs text-amber-600 mt-2">Days outside the plan period are not counted in the plan totals.</p>' : ''}
+    `;
+}
+
+function saveStaStayFromModal() {
+    const stay = getStaStayFromModal();
+    if (!stay.start || !stay.end || new Date(stay.end) <= new Date(stay.start)) {
+        calcShowMessage("Please enter a Start and End Date & Time. The end must be after the start.");
+        return;
+    }
+    if (document.getElementById('modalContext').value === 'edit-sta') {
+        const index = appState.staStays.findIndex(s => s.id === stay.id);
+        if (index > -1) appState.staStays[index] = stay;
+    } else {
+        stay.id = `sta_${appState.nextStaStayId++}`;
+        appState.staStays.push(stay);
+    }
+    renderAll();
+    closeScheduleModal();
 }
 
 function updateModalRatePlaceholder() {
-    const rateEl = document.getElementById('modalRate');
-    if(rateEl.value) return;
+    const rateEl = document.getElementById('modalRate'); // the hint shows when the custom rate is cleared
 
     const serviceType = document.getElementById('modalServiceType').value;
     const startTime = document.getElementById('modalStartTime').value;
-    const day = document.getElementById('modalSlotDay').value;
-    const startDateStr = document.getElementById('periodStartDate').value;
+    // A one-off service shows the rate on its own date; a recurring service the rate on its first date in the plan
+    const context = document.getElementById('modalContext').value;
+    const serviceDateStr = getModalServiceDate(context);
+    const day = getModalServiceDay(context);
+    const startDateStr = serviceDateStr || document.getElementById('periodStartDate').value;
 
     if (!startTime || !day || !serviceType || !startDateStr || ['Consumable', 'Transport', 'Travel', 'Activity Based Transport', 'Provider Travel - Non Labour Cost'].includes(serviceType)) {
         rateEl.placeholder = 'Auto';
@@ -539,7 +688,7 @@ function updateModalRatePlaceholder() {
     let dayDifference = targetDayIndex - currentDayIndex;
     if (dayDifference < 0) dayDifference += 7;
 
-    lookupDate.setDate(lookupDate.getDate() + dayDifference);
+    lookupDate.setDate(lookupDate.getDate() + dayDifference); // no change for a one-off - its date is that day
     lookupDate.setHours(parseInt(startTime.split(':')[0]));
     lookupDate.setMinutes(parseInt(startTime.split(':')[1]));
 
@@ -562,6 +711,17 @@ function openScheduleModal(day, hour, serviceId = null, selection = null, contex
     endEl.disabled = false;
     document.getElementById('modalContext').value = context;
     document.getElementById('modalServiceId').value = serviceId || '';
+    document.getElementById('modalRate').value = ''; // Auto, unless the service being edited has its own custom rate
+    document.getElementById('modalRatio').value = '1'; // 1:1, unless the service being edited has its own ratio
+
+    // Short Term Accommodation tick box is only offered in Day View
+    const staToggle = document.getElementById('modalStaToggleContainer');
+    const staCheckbox = document.getElementById('modalStaCheckbox');
+    staToggle.style.display = (context === 'daily-one-off' || context === 'edit-sta') ? 'block' : 'none';
+    staCheckbox.checked = context === 'edit-sta';
+    staCheckbox.disabled = context === 'edit-sta';
+    document.getElementById('modalServiceTypeGroup').style.display = 'block';
+    document.getElementById('modalStaFields').style.display = 'none';
 
     // Show or hide frequency based on context (it's not applicable to one-off instances)
     if (freqContainer) {
@@ -569,8 +729,20 @@ function openScheduleModal(day, hour, serviceId = null, selection = null, contex
     }
 
     // Logic to populate fields based on context
-    if (context === 'edit-instance' && instance) {
-        titleEl.textContent = `Edit Service for ${calcFormatDisplayDate(calcFormatDate(instance.date))}`;
+    if (context === 'edit-sta') {
+        const stay = appState.staStays.find(s => s.id === serviceId);
+        titleEl.textContent = 'Edit Short Term Accommodation';
+        document.getElementById('modalStaStart').value = stay ? stay.start : '';
+        document.getElementById('modalStaEnd').value = stay ? stay.end : '';
+        document.getElementById('modalStaRemoteness').value = (stay && stay.remoteness) || appState.remoteness;
+        document.getElementById('deleteServiceBtn').style.display = 'inline-flex';
+    } else if (context === 'edit-instance' && instance) {
+        // A one-off with times is edited as a whole - an overnight one-off shows on two days
+        // and so is one occurrence of a recurring service (an overnight shift also shows on two days)
+        const oneOff = getTimedOneOff(instance);
+        const occurrence = getRecurringOccurrence(instance);
+        const serviceDateStr = oneOff ? oneOff.date : occurrence ? occurrence.startDate : calcFormatDate(instance.date);
+        titleEl.textContent = `Edit Service for ${calcFormatDisplayDate(serviceDateStr)}`;
         document.getElementById('modalServiceId').value = instance.instanceId;
         document.getElementById('deleteServiceBtn').style.display = 'block';
         
@@ -588,6 +760,22 @@ function openScheduleModal(day, hour, serviceId = null, selection = null, contex
                 document.getElementById('modalManualDescription').value = instance.description.split(': ')[1] || '';
                 document.getElementById('modalManualCost').value = formatNumber(instance.cost, false);
             }
+        } else if (oneOff) {
+            typeEl.value = oneOff.description;
+            startEl.value = oneOff.startTime;
+            endEl.value = oneOff.endTime;
+            document.getElementById('modalRatio').value = oneOff.costDivider || 1;
+            document.getElementById('modalRate').value = oneOff.overrideRate ? formatNumber(oneOff.overrideRate, false) : '';
+        } else if (occurrence) {
+            const slot = occurrence.slot;
+            typeEl.value = slot.serviceType;
+            startEl.value = slot.startTime;
+            endEl.value = slot.endTime;
+            document.getElementById('modalRatio').value = slot.costDivider || 1;
+            // The recurring service's own custom rate - empty means Auto (the rate for this date)
+            document.getElementById('modalRate').value = slot.overrideRate ? formatNumber(slot.overrideRate, false) : '';
+            document.getElementById('modalTravelKm').value = slot.km || '';
+            document.getElementById('modalTravelCostDisplay').textContent = '$' + ((slot.km || 0) * 1.00).toFixed(2);
         } else {
             const longName = Object.keys(serviceTypeMap).find(key => serviceTypeMap[key] === instance.description) || instance.description;
             typeEl.value = longName;
@@ -596,19 +784,31 @@ function openScheduleModal(day, hour, serviceId = null, selection = null, contex
             startEl.value = times ? times[1] : '';
             endEl.value = times ? times[2] : '';
             document.getElementById('modalRatio').value = instance.ratio;
+            // The recurring service's own custom rate - empty means Auto (the rate for this date)
+            const slot = appState.weeklyScheduleSlots.find(s => s.id === instance.serviceId);
+            document.getElementById('modalRate').value = slot && slot.overrideRate ? formatNumber(slot.overrideRate, false) : '';
         }
     } else if (context === 'daily-one-off') {
         titleEl.textContent = `Add Service for ${calcFormatDisplayDate(appState.selectedDateStr)}`;
         document.getElementById('modalSlotDay').value = day || '';
+        document.getElementById('modalRate').value = ''; // a new service starts on Auto (the rate for this date)
         if(hour !== null) {
             startEl.value = String(hour).padStart(2, '0') + ':00';
-            endEl.value = String(hour + 1).padStart(2, '0') + ':00';
+            endEl.value = String((hour + 1) % 24).padStart(2, '0') + ':00';
         }
         document.getElementById('deleteServiceBtn').style.display = 'none';
-        
+
         // Reset Travel Fields
         document.getElementById('modalTravelKm').value = '';
         document.getElementById('modalTravelCostDisplay').textContent = '$0.00';
+
+        // Default Short Term Accommodation stay: selected day/hour, ending 24 hours later
+        const staStart = new Date(`${appState.selectedDateStr}T${String(hour !== null ? hour : 9).padStart(2, '0')}:00`);
+        const staEnd = new Date(staStart);
+        staEnd.setDate(staEnd.getDate() + 1);
+        document.getElementById('modalStaStart').value = toDateTimeLocalString(staStart);
+        document.getElementById('modalStaEnd').value = toDateTimeLocalString(staEnd);
+        document.getElementById('modalStaRemoteness').value = appState.remoteness;
 
     } else if (serviceId) {
         // Edit Recurring
@@ -634,9 +834,10 @@ function openScheduleModal(day, hour, serviceId = null, selection = null, contex
         // New Recurring Service
         titleEl.textContent = 'Add Service';
         document.getElementById('modalSlotDay').value = day || '';
+        document.getElementById('modalRate').value = ''; // a new service starts on Auto
         if(hour !== null) {
             startEl.value = String(hour).padStart(2, '0') + ':00';
-            endEl.value = String(hour + 1).padStart(2, '0') + ':00';
+            endEl.value = String((hour + 1) % 24).padStart(2, '0') + ':00';
         }
         if (freqEl) freqEl.value = 'weekly';
         document.getElementById('deleteServiceBtn').style.display = 'none';
@@ -647,6 +848,7 @@ function openScheduleModal(day, hour, serviceId = null, selection = null, contex
     }
 
     typeEl.dispatchEvent(new Event('change'));
+    if (staCheckbox.checked) applyStaToggle();
     document.getElementById('scheduleModalOverlay').style.display = 'flex';
 }
 
@@ -655,11 +857,81 @@ function closeScheduleModal() {
     document.querySelectorAll('.selection-highlight').forEach(c => c.classList.remove('selection-highlight'));
 }
 
+// The stored one-off (Day View) service with times that an instance comes from, or null
+function getTimedOneOff(instance) {
+    if (!instance || instance.type !== 'manual') return null;
+    return appState.manualServices.find(ms => ms.id === instance.serviceId && ms.startTime && ms.endTime) || null;
+}
+
+// True if part of a one-off service is on the next day (an overnight service is split at midnight)
+function isOneOffOverTwoDays(oneOff) {
+    const day = calcGetDayOfWeekString(new Date(oneOff.date + 'T00:00:00'));
+    return breakdownService({ ...oneOff, day, serviceType: oneOff.description }).some(part => part.day !== day);
+}
+
+// One occurrence of a recurring service that an instance belongs to: { slot, startDate, dates } - an overnight
+// shift is shown on two days (startDate and the next day); both belong to the same occurrence. null if not recurring.
+function getRecurringOccurrence(instance) {
+    if (!instance || instance.type !== 'weekly') return null;
+    const slot = appState.weeklyScheduleSlots.find(s => s.id === instance.serviceId);
+    if (!slot) return null;
+    const start = new Date(instance.date);
+    if (calcGetDayOfWeekString(start) !== slot.day) start.setDate(start.getDate() - 1); // the part after midnight
+    const dates = [calcFormatDate(start)];
+    if (breakdownService(slot).some(part => part.day !== slot.day)) {
+        const next = new Date(start);
+        next.setDate(next.getDate() + 1);
+        dates.push(calcFormatDate(next));
+    }
+    return { slot, startDate: dates[0], dates };
+}
+
+// Date ('YYYY-MM-DD') the service in the Add/Edit Service modal starts on - '' for a recurring service
+function getModalServiceDate(context) {
+    if (context === 'daily-one-off') return appState.selectedDateStr;
+    if (context === 'edit-instance') {
+        const instance = appState.allServiceInstances.find(i => i.instanceId === document.getElementById('modalServiceId').value);
+        if (!instance) return '';
+        const oneOff = getTimedOneOff(instance);
+        const occurrence = getRecurringOccurrence(instance);
+        return oneOff ? oneOff.date : occurrence ? occurrence.startDate : calcFormatDate(instance.date);
+    }
+    return '';
+}
+
+// Day of the week (e.g. 'Mon') the service in the Add/Edit Service modal starts on
+function getModalServiceDay(context) {
+    const dateStr = getModalServiceDate(context);
+    return dateStr ? calcGetDayOfWeekString(new Date(dateStr + 'T00:00:00')) : document.getElementById('modalSlotDay').value;
+}
+
 function saveServiceFromModal() {
+    if (isStaModalActive()) {
+        saveStaStayFromModal();
+        return;
+    }
     const context = document.getElementById('modalContext').value;
     const serviceType = document.getElementById('modalServiceType').value;
     const isManual = ['Consumable', 'Transport'].includes(serviceType);
     const isTravel = serviceType === 'Activity Based Transport' || serviceType === 'Provider Travel - Non Labour Cost' || serviceType === 'Travel';
+
+    // An hourly service needs both a start and an end time
+    if (!isManual && !isTravel && (!document.getElementById('modalStartTime').value || !document.getElementById('modalEndTime').value)) {
+        calcShowMessage('Please enter a start time and an end time.');
+        return;
+    }
+
+    // NDIS has no Social and Community Access weekday night (Mon-Fri 00:00-06:00) - that time must be Self-Care.
+    // A one-off service has a date, so a night part on a public holiday is allowed.
+    if (!isManual && !isTravel && hasSocialAccessWeekdayNight({
+        day: getModalServiceDay(context),
+        serviceType: serviceType,
+        startTime: document.getElementById('modalStartTime').value,
+        endTime: document.getElementById('modalEndTime').value
+    }, getModalServiceDate(context))) {
+        calcShowMessage(SOCIAL_ACCESS_NIGHT_MESSAGE);
+        return;
+    }
 
     const getManualData = () => {
         if (isTravel) {
@@ -680,20 +952,22 @@ function saveServiceFromModal() {
         const id = document.getElementById('modalServiceId').value;
         const instance = appState.allServiceInstances.find(i => i.instanceId === id);
         if(instance) {
-            deleteServiceInstance(id, false); 
-            
+            // A one-off with times is replaced as a whole (both days of an overnight service), on the day it starts
+            const serviceDateStr = getModalServiceDate(context);
+            deleteServiceInstance(id, false, false);
+
             if(isManual || isTravel) {
                 const manualData = getManualData();
                 appState.manualServices.push({
                     id: instance.type === 'manual' ? instance.serviceId : `manual_${appState.nextManualServiceId++}`,
-                    date: calcFormatDate(instance.date),
+                    date: serviceDateStr,
                     description: manualData.description,
                     cost: manualData.cost
                 });
             } else {
                  appState.manualServices.push({
                     id: instance.type === 'manual' ? instance.serviceId : `manual_${appState.nextManualServiceId++}`,
-                    date: calcFormatDate(instance.date),
+                    date: serviceDateStr,
                     description: serviceType,
                     startTime: document.getElementById('modalStartTime').value,
                     endTime: document.getElementById('modalEndTime').value,
@@ -754,6 +1028,17 @@ function saveServiceFromModal() {
 
 function deleteServiceFromModal() {
     const id = document.getElementById('modalServiceId').value;
+    if (id && document.getElementById('modalContext').value === 'edit-sta') {
+        appState.staStays = appState.staStays.filter(s => s.id !== id);
+        renderAll();
+        closeScheduleModal();
+        return;
+    }
+    if (id && document.getElementById('modalContext').value === 'edit-instance') {
+        // Editing one service in Day View: delete that service (or that one occurrence of a recurring service)
+        if (deleteServiceInstance(id)) closeScheduleModal();
+        return;
+    }
     if (id) {
         appState.weeklyScheduleSlots = appState.weeklyScheduleSlots.filter(s => s.id !== id);
         renderAll();
@@ -761,24 +1046,39 @@ function deleteServiceFromModal() {
     }
 }
 
-function deleteServiceInstance(instanceId, shouldRender = true) {
+// Returns true if something was deleted (false if the user cancelled)
+function deleteServiceInstance(instanceId, shouldRender = true, askToConfirm = true) {
     const instance = appState.allServiceInstances.find(inst => inst.instanceId === instanceId);
-    if (!instance) return;
+    if (!instance) return false;
+
+    // Any Short Term Accommodation line belongs to one stay - remove the whole stay
+    if (instance.staStayId) {
+        if (!confirm('This will delete the whole Short Term Accommodation stay. Continue?')) return false;
+        appState.staStays = appState.staStays.filter(s => s.id !== instance.staStayId);
+        if (shouldRender) renderAll();
+        return true;
+    }
+
+    // An overnight service shows on two days - deleting either part deletes the whole service (one-off),
+    // or that whole occurrence (recurring service)
+    const oneOff = getTimedOneOff(instance);
+    const occurrence = getRecurringOccurrence(instance);
+    const overTwoDays = (oneOff && isOneOffOverTwoDays(oneOff)) || (occurrence && occurrence.dates.length > 1);
+    if (askToConfirm && overTwoDays
+        && !confirm('This will delete the whole overnight service, including the part on the other day. Continue?')) return false;
 
     if (instance.type === 'manual') {
         appState.manualServices = appState.manualServices.filter(ms => ms.id !== instance.serviceId);
-    } else if (instance.type === 'weekly') {
-        const weeklySlot = appState.weeklyScheduleSlots.find(slot => slot.id === instance.serviceId);
-        if (weeklySlot) {
-            if (!weeklySlot.exceptions) weeklySlot.exceptions = [];
-            const instanceDateStr = calcFormatDate(instance.date);
-            if (!weeklySlot.exceptions.includes(instanceDateStr)) {
-                weeklySlot.exceptions.push(instanceDateStr);
-            }
-        }
+    } else if (occurrence) {
+        const weeklySlot = occurrence.slot;
+        if (!weeklySlot.exceptions) weeklySlot.exceptions = [];
+        occurrence.dates.forEach(dateStr => {
+            if (!weeklySlot.exceptions.includes(dateStr)) weeklySlot.exceptions.push(dateStr);
+        });
     }
 
     if (shouldRender) renderAll();
+    return true;
 }
 
 // --- Multi-Day Logic ---
@@ -804,7 +1104,7 @@ function setupMultiDayListeners() {
     document.getElementById('resetMultiDayFormBtn').addEventListener('click', () => {
         document.getElementById('multiDayStartTime').value = '';
         document.getElementById('multiDayEndTime').value = '';
-        document.getElementById('multiDayServiceType').value = 'Self-Care Activities/Social and Community Access';
+        document.getElementById('multiDayServiceType').value = 'Self-Care Activities';
         document.getElementById('multiDayFrequency').value = 'weekly';
         document.getElementById('multiDayRate').value = '';
         document.getElementById('multiDayRatio').value = '1';
@@ -853,6 +1153,14 @@ function setupMultiDayListeners() {
         
         if(!start || !end || checkBoxes.length === 0) {
             calcShowMessage("Please complete all fields");
+            return;
+        }
+
+        // NDIS has no Social and Community Access weekday night (Mon-Fri 00:00-06:00) - that time must be Self-Care
+        const nightDays = Array.from(checkBoxes).map(cb => cb.value)
+            .filter(day => hasSocialAccessWeekdayNight({ day, serviceType: type, startTime: start, endTime: end }));
+        if (nightDays.length > 0) {
+            calcShowMessage(`${SOCIAL_ACCESS_NIGHT_MESSAGE} (${nightDays.join(', ')})`);
             return;
         }
 
@@ -945,7 +1253,7 @@ function setupDragAndDrop() {
                  const maxHour = Math.max(...hours);
                  
                  const startStr = String(minHour).padStart(2, '0') + ':00';
-                 const endStr = String(maxHour + 1).padStart(2, '0') + ':00';
+                 const endStr = String((maxHour + 1) % 24).padStart(2, '0') + ':00';
                  
                  const selectedDays = new Set(Array.from(highlights).map(td => td.dataset.day));
 
@@ -1028,7 +1336,7 @@ function setupDailyDragAndDrop() {
                 const dayStr = calcGetDayOfWeekString(date);
 
                 openScheduleModal(dayStr, startHour, null, null, 'daily-one-off');
-                document.getElementById('modalEndTime').value = String(endHour + 1).padStart(2, '0') + ':00';
+                document.getElementById('modalEndTime').value = String((endHour + 1) % 24).padStart(2, '0') + ':00';
             }
             
             appState.dragStartCellDaily = null;
@@ -1058,6 +1366,7 @@ function saveCalculatorState() {
         includePublicHolidays: document.getElementById('includePublicHolidays') ? document.getElementById('includePublicHolidays').checked : true,
         selectedState: document.getElementById('stateSelect') ? document.getElementById('stateSelect').value : 'VIC',
         remoteness: document.getElementById('remotenessSelect') ? document.getElementById('remotenessSelect').value : 'National',
+        isUnregisteredProvider: !!appState.isUnregisteredProvider,
         categoryBudgets: appState.categoryBudgets || {}
     };
 
@@ -1065,10 +1374,13 @@ function saveCalculatorState() {
         formData: formData,
         weeklyScheduleSlots: appState.weeklyScheduleSlots,
         manualServices: appState.manualServices,
+        staStays: appState.staStays,
         calcPeriods: appState.calcPeriods,
         importedHolidays: appState.importedHolidays, // Save imported dates
+        saveVersion: 2, // 2: a weekend overnight shift is split at midnight (see loadCalculatorState)
         nextWeeklySlotId: appState.nextWeeklySlotId,
-        nextManualServiceId: appState.nextManualServiceId
+        nextManualServiceId: appState.nextManualServiceId,
+        nextStaStayId: appState.nextStaStayId
     };
 
     const blob = new Blob([JSON.stringify(saveData, null, 2)], {type: 'application/json'});
@@ -1136,8 +1448,14 @@ function loadCalculatorState(event) {
                 }
             }
 
+            // Provider type - plans saved before the tick box existed are registered
+            appState.isUnregisteredProvider = !!(data.formData && data.formData.isUnregisteredProvider === true);
+            const unregisteredCheckbox = document.getElementById('unregisteredProviderCheckbox');
+            if (unregisteredCheckbox) unregisteredCheckbox.checked = appState.isUnregisteredProvider;
+
             appState.weeklyScheduleSlots = data.weeklyScheduleSlots || [];
             appState.manualServices = data.manualServices || [];
+            appState.staStays = data.staStays || [];
             appState.importedHolidays = data.importedHolidays || []; // Load custom imported dates
             
             // Backwards compatibility for old saved plans that use the combined strings
@@ -1152,8 +1470,26 @@ function loadCalculatorState(event) {
                 }
             });
 
+            // Plans saved before version 2 kept a Sat/Sun overnight shift as one service on the day it starts,
+            // so a deleted (or edited) shift was recorded on that day only. It is now split at midnight:
+            // record the day after too, so the part after midnight stays deleted.
+            if (!data.saveVersion || data.saveVersion < 2) {
+                appState.weeklyScheduleSlots.forEach(slot => {
+                    if (!['Sat', 'Sun'].includes(slot.day) || !slot.exceptions || !slot.exceptions.length) return;
+                    if (!breakdownService(slot).some(part => part.day !== slot.day)) return;
+                    slot.exceptions.slice().forEach(dateStr => {
+                        const date = new Date(dateStr + 'T00:00:00');
+                        if (calcGetDayOfWeekString(date) !== slot.day) return;
+                        date.setDate(date.getDate() + 1);
+                        const nextDateStr = calcFormatDate(date);
+                        if (!slot.exceptions.includes(nextDateStr)) slot.exceptions.push(nextDateStr);
+                    });
+                });
+            }
+
             if (data.nextWeeklySlotId !== undefined) appState.nextWeeklySlotId = data.nextWeeklySlotId;
             if (data.nextManualServiceId !== undefined) appState.nextManualServiceId = data.nextManualServiceId;
+            appState.nextStaStayId = data.nextStaStayId !== undefined ? data.nextStaStayId : appState.staStays.length;
 
             if (data.calcPeriods && data.calcPeriods.length > 0) {
                 appState.calcPeriods = data.calcPeriods;
@@ -1175,6 +1511,9 @@ function loadCalculatorState(event) {
             
             event.target.value = '';
             calcShowMessage("Plan loaded successfully.");
+
+            // Public holidays: the plan's state file, plus the dates saved in the plan (e.g. a custom imported .ics)
+            autoLoadHolidays(appState.selectedState || 'VIC', data.importedHolidays || []);
 
         } catch (error) {
             console.error("Error loading file:", error);

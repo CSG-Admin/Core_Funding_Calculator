@@ -177,6 +177,9 @@ function exportToPdf() {
         yPos += 6;
         doc.text(`Plan Start Date: ${calcFormatDisplayDate(startDateStr)}`, 14, yPos);
         doc.text(`Plan End Date: ${calcFormatDisplayDate(endDateStr)}`, 105, yPos);
+        yPos += 6;
+        const providerTypeText = appState.isUnregisteredProvider ? 'Unregistered (unregistered rates from 01/01/2027)' : 'Registered';
+        doc.text(`Provider Type: ${providerTypeText}`, 14, yPos);
         yPos += 10;
 
         doc.setLineWidth(0.5);

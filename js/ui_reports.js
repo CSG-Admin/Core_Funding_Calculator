@@ -2,15 +2,12 @@ function renderWeeklySummary() {
     const container = document.getElementById('weeklySummaryContainer');
     const bodyEl = document.getElementById('weeklySummaryBody');
     const totalEl = document.getElementById('weeklySummaryTotal');
-
     if (!container) return;
-
     if (appState.weeklyScheduleSlots.length === 0) {
         container.style.display = 'none';
         return;
     }
     container.style.display = 'block';
-
     const getDuration = (start, end) => {
         const [h1, m1] = start.split(':').map(Number);
         const [h2, m2] = end.split(':').map(Number);
@@ -18,7 +15,6 @@ function renderWeeklySummary() {
         if (diff <= 0) diff += 24 * 60; 
         return diff / 60;
     };
-
     const groups = {};
     appState.weeklyScheduleSlots.forEach(slot => {
         const freq = slot.frequency || 'weekly';
@@ -36,21 +32,17 @@ function renderWeeklySummary() {
             groups[key].days.push(slot.day);
         }
     });
-
     const dayOrder = { "Mon": 1, "Tue": 2, "Wed": 3, "Thu": 4, "Fri": 5, "Sat": 6, "Sun": 7 };
     let html = '';
-
     const formatDays = (dayArray) => {
         const sorted = dayArray.sort((a, b) => dayOrder[a] - dayOrder[b]);
         if (sorted.length === 7) return '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700">Every Day</span>';
         
         return sorted.map(d => `<span class="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 mr-1 mb-1">${d}</span>`).join('');
     };
-
     const freqLabels = { 'weekly': 'Weekly', 'fortnightly': 'Fortnightly', 'monthly': 'Monthly' };
     const freqSuffix = { 'weekly': 'Wk', 'fortnightly': 'Fn', 'monthly': 'Mo' };
     let avgWeeklyGrandTotal = 0;
-
     Object.values(groups).sort((a, b) => {
         const minDayA = Math.min(...a.days.map(d => dayOrder[d]));
         const minDayB = Math.min(...b.days.map(d => dayOrder[d]));
@@ -65,7 +57,6 @@ function renderWeeklySummary() {
         if (group.frequency === 'monthly') normalizedWeekly = (cycleHours * 12) / 52;
         
         avgWeeklyGrandTotal += normalizedWeekly;
-
         html += `
             <tr class="hover:bg-gray-50 transition-colors">
                 <td class="py-3 px-4">${formatDays(group.days)}</td>
@@ -76,7 +67,6 @@ function renderWeeklySummary() {
             </tr>
         `;
     });
-
     bodyEl.innerHTML = html;
     totalEl.textContent = `${avgWeeklyGrandTotal.toLocaleString('en-US', {maximumFractionDigits: 2})} Hrs/Wk`;
 }
@@ -84,7 +74,6 @@ function renderWeeklySummary() {
 function renderCalendar() {
     const container = document.getElementById('calendarViewContainer');
     if (!container) return;
-
     const month = appState.calendarDate.getMonth();
     const year = appState.calendarDate.getFullYear();
     const firstDay = new Date(year, month, 1);
@@ -93,14 +82,12 @@ function renderCalendar() {
     const startDayIndex = (firstDay.getDay() + 6) % 7;
     const planStartStr = document.getElementById('periodStartDate').value;
     const planEndStr = document.getElementById('periodEndDate').value;
-
     const servicesByDate = {};
     appState.allServiceInstances.forEach(inst => {
         const dateStr = calcFormatDate(inst.date);
         if (!servicesByDate[dateStr]) servicesByDate[dateStr] = 0;
         servicesByDate[dateStr]++;
     });
-
     let calendarHtml = `
         <div class="calendar-container h-full flex flex-col">
             <div class="calendar-header flex justify-between items-center">
@@ -111,27 +98,21 @@ function renderCalendar() {
             <div class="calendar-grid flex-grow">
                 ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="calendar-day-name">${d}</div>`).join('')}
     `;
-
     for(let i = 0; i < startDayIndex; i++) {
         calendarHtml += `<div class="bg-gray-50"></div>`;
     }
-
     for(let i = 1; i <= daysInMonth; i++) {
         const dayStr = calcFormatDate(new Date(year, month, i));
         const todayStr = calcFormatDate(new Date());
-
         let classes = 'calendar-day group';
-         if ((planStartStr && dayStr < planStartStr) || (planEndStr && dayStr > planEndStr)) {
+        if ((planStartStr && dayStr < planStartStr) || (planEndStr && dayStr > planEndStr)) {
             classes += ' disabled opacity-50 bg-gray-50 cursor-not-allowed';
         }
         if (dayStr === todayStr) classes += ' today';
         if (dayStr === appState.selectedDateStr) classes += ' selected';
-
         const hasServices = servicesByDate[dayStr] > 0;
         
-        // Use dynamically imported custom holidays, fallback safely if undefined
         const isHoliday = appState.importedHolidays && appState.importedHolidays.includes(dayStr);
-
         calendarHtml += `<div class="${classes}" data-date="${dayStr}">
             <span class="day-number flex items-center justify-center rounded-full absolute top-1 left-1 font-medium text-xs text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors">${i}</span>`;
         
@@ -144,7 +125,6 @@ function renderCalendar() {
         
         calendarHtml += `</div>`;
     }
-
     calendarHtml += `</div></div>`;
     container.innerHTML = calendarHtml;
 }
@@ -160,25 +140,20 @@ function renderPeriods() {
     }
     breakdownSection.style.display = 'block';
     container.innerHTML = '';
-
     if (appState.calcPeriods.length === 0) {
         container.innerHTML = `<div class="p-8 text-center bg-gray-50 rounded-xl border border-dashed border-gray-300"><p class="text-gray-400">Enter plan start and end dates to generate funding periods.</p></div>`;
         return;
     }
-
     let rolloverAmount = 0;
     appState.calcPeriods.forEach((period, index) => {
         const periodBox = document.createElement('div');
         periodBox.className = 'period-box';
         periodBox.dataset.periodId = period.id;
-
         const pStart = new Date(period.startDate + 'T00:00:00');
         const pEnd = new Date(period.endDate + 'T23:59:59');
         const periodInstances = appState.allServiceInstances.filter(inst => inst.date >= pStart && inst.date <= pEnd);
-
         let periodTotalCost = 0;
         let serviceRowsHtml = '';
-
         if (periodInstances.length === 0) {
             serviceRowsHtml = `<tr><td colspan="4" class="text-center text-gray-400 py-6 italic">No services scheduled in this period.</td></tr>`;
         } else {
@@ -186,7 +161,6 @@ function renderPeriods() {
             periodInstances.forEach(instance => {
                 periodTotalCost += instance.cost;
                 const key = `${instance.description}_${instance.rateType}_${instance.rate}_${instance.type}`;
-
                 if (!aggregatedServices[key]) {
                     aggregatedServices[key] = {
                         description: instance.description,
@@ -205,7 +179,6 @@ function renderPeriods() {
                    aggregatedServices[key].days.add(calcGetDayOfWeekString(instance.date));
                 }
             });
-
             const dayOrder = { "Mon": 1, "Tue": 2, "Wed": 3, "Thu": 4, "Fri": 5, "Sat": 6, "Sun": 7 };
             Object.values(aggregatedServices).forEach(aggService => {
                 let detailsText = '<span class="text-gray-400 text-xs">One-off</span>';
@@ -224,16 +197,14 @@ function renderPeriods() {
                 `;
             });
         }
-
         const totalFundingForPeriod = period.funding + rolloverAmount;
         const periodRemainingFunding = totalFundingForPeriod - periodTotalCost;
         const statusColor = periodRemainingFunding >= 0 ? 'text-green-600 bg-green-50 border-green-200' : 'text-red-600 bg-red-50 border-red-200';
-
         periodBox.innerHTML = `
             <div class="period-header">
                 <div class="flex flex-col md:flex-row md:items-center gap-1 md:gap-4">
                     <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide">Period ${index + 1}</span>
-                    <span class="text-sm font-medium text-gray-500">${calcFormatDisplayDate(period.startDate)} — ${calcFormatDisplayDate(period.endDate)}</span>
+                    <span class="text-sm font-medium text-gray-500">${calcFormatDisplayDate(period.startDate)} – ${calcFormatDisplayDate(period.endDate)}</span>
                 </div>
                 <div class="flex items-center gap-3">
                     <span class="text-xs font-bold text-gray-400 uppercase">Period Budget</span>
@@ -275,9 +246,8 @@ function renderSummaryBox() {
     const totalFundingInput = parseCurrencyString(document.getElementById('totalAvailableFunding').value);
     const otherExpenses = getTotalOtherExpenses();
     const totalFunding = Math.max(0, totalFundingInput - otherExpenses);
-
     if (budgetContainer) budgetContainer.innerHTML = '';
-    if (!container) return; // Guard clause if container missing
+    if (!container) return;
     container.innerHTML = '';
     
     if (appState.allServiceInstances.length === 0) {
@@ -288,31 +258,25 @@ function renderSummaryBox() {
         }
         return;
     }
-
     // --- Category Budget vs Estimated Cost Logic ---
     const categoryTotals = {};
-    // Initialize tracking object from entered budgets
     Object.keys(appState.categoryBudgets || {}).forEach(cat => {
         if(appState.categoryBudgets[cat] > 0) {
             categoryTotals[cat] = { budget: appState.categoryBudgets[cat], cost: 0 };
         }
     });
-
     // --- Aggregation Logic ---
     const intermediateServices = {};
     let overallTotalCost = 0;
     let overallTotalHours = 0;
-
     appState.allServiceInstances.forEach(instance => {
         overallTotalCost += instance.cost;
         const durationMatch = instance.details.match(/\((.*) hrs\)/);
         overallTotalHours += durationMatch ? parseFloat(durationMatch[1]) : 0;
         
-        // Populate category budget tracking
         let catKey = instance.baseServiceType;
         if (!catKey) catKey = 'Other';
         
-        // Map specific travel types to their respective budgets
         if (catKey === 'Travel' || catKey === 'Activity Based Transport') {
             catKey = 'Social and Community Access';
         } else if (catKey === 'Provider Travel - Non Labour Cost') {
@@ -320,7 +284,9 @@ function renderSummaryBox() {
         }
         
         // Group associated Core services into the main Self-Care budget bucket
-        if (['Night-Time Sleepover', 'House Cleaning', 'Yard Maintenance'].includes(catKey)) {
+        if (['Night-Time Sleepover', 'House Cleaning', 'Yard Maintenance', 'Self-Care Activities - High Intensity',
+             'Short Term Accommodation - Standard', 'Short Term Accommodation - Sleepover',
+             'Short Term Accommodation - Participant Accommodation', 'Short Term Accommodation - Support Worker Accommodation'].includes(catKey)) {
             catKey = 'Self-Care Activities';
         }
         
@@ -328,11 +294,9 @@ function renderSummaryBox() {
             categoryTotals[catKey] = { budget: appState.categoryBudgets[catKey] || 0, cost: 0 };
         }
         categoryTotals[catKey].cost += instance.cost;
-
-        // Populate detailed itemized summary rows below
+        
         const rateSuffix = getRateTypeSuffix(instance.rateType);
         const key = `${instance.description}_${instance.rateType}_${instance.rate}_${instance.type === 'weekly' || (instance.type === 'manual' && instance.details.includes('hrs')) ? instance.details.split(' ')[0] : 'manual-cost'}`;
-
         if (!intermediateServices[key]) {
             intermediateServices[key] = {
                 description: `${instance.description} ${rateSuffix}`,
@@ -350,10 +314,8 @@ function renderSummaryBox() {
              intermediateServices[key].days.add(calcGetDayOfWeekString(instance.date));
         }
     });
-
     let processedRows = [];
     const dayOrder = { "Mon": 1, "Tue": 2, "Wed": 3, "Thu": 4, "Fri": 5, "Sat": 6, "Sun": 7 };
-
     Object.values(intermediateServices).forEach(aggService => {
         let detailsText = 'N/A';
         if (aggService.type === 'manual' && aggService.timeRange === 'One-off') {
@@ -376,7 +338,6 @@ function renderSummaryBox() {
             };
             detailsText = `<span class="font-medium text-gray-700">${compressDays(sortedDays)}</span> <span class="text-xs text-gray-400 block">${aggService.timeRange}</span>`;
         }
-
         processedRows.push({
             description: aggService.description,
             details: detailsText,
@@ -385,7 +346,6 @@ function renderSummaryBox() {
             cost: aggService.cost
         });
     });
-
     const finalGroups = {};
     processedRows.forEach(row => {
         const key = `${row.description}_${row.rate}`;
@@ -396,10 +356,9 @@ function renderSummaryBox() {
         finalGroups[key].cost += row.cost;
         if (!finalGroups[key].details.includes(row.details)) finalGroups[key].details.push(row.details);
     });
-
-    // 1. Draw Category Budgets Tracking Area (If data exists)
-    const categoriesWithData = Object.keys(categoryTotals).filter(cat => categoryTotals[cat].budget > 0 || categoryTotals[cat].cost > 0);
     
+    // Draw Category Budgets Tracking Area
+    const categoriesWithData = Object.keys(categoryTotals).filter(cat => categoryTotals[cat].budget > 0 || categoryTotals[cat].cost > 0);
     if (categoriesWithData.length > 0 && budgetContainer) {
         let budgetTableHtml = `
             <div class="mb-4">
@@ -416,16 +375,13 @@ function renderSummaryBox() {
                         </thead>
                         <tbody class="divide-y divide-gray-100">
         `;
-
         categoriesWithData.sort().forEach(cat => {
             const data = categoryTotals[cat];
             const remaining = data.budget > 0 ? data.budget - data.cost : null;
             const remainingClass = remaining !== null ? (remaining >= 0 ? 'text-green-600' : 'text-red-600') : 'text-gray-400 font-normal';
             const remainingText = remaining !== null ? formatNumber(remaining, true) : 'N/A (No Budget Set)';
             
-            // Re-map nice name if necessary
             let niceName = serviceTypeMap[cat] ? serviceTypeMap[cat] : cat;
-
             budgetTableHtml += `
                 <tr class="hover:bg-gray-50 transition-colors">
                     <td class="py-2.5 px-4 font-semibold text-gray-700">${niceName}</td>
@@ -435,13 +391,11 @@ function renderSummaryBox() {
                 </tr>
             `;
         });
-
         budgetTableHtml += `</tbody></table></div></div>`;
         budgetContainer.innerHTML = budgetTableHtml;
     }
-
-
-    // 2. Draw Detail Itemized Rows
+    
+    // Draw Detail Itemized Rows
     let tableRowsHtml = '';
     Object.values(finalGroups).sort((a,b) => a.description.localeCompare(b.description)).forEach(group => {
         tableRowsHtml += `
@@ -454,7 +408,6 @@ function renderSummaryBox() {
             </tr>
         `;
     });
-
     container.innerHTML = `
         <table class="w-full">
             <thead>
@@ -476,7 +429,6 @@ function renderSummaryBox() {
             </tfoot>
         </table>
     `;
-
     const grandRemaining = totalFunding - overallTotalCost;
     if (grandCell) {
         grandCell.textContent = formatNumber(grandRemaining, true);
@@ -487,15 +439,12 @@ function renderSummaryBox() {
 function renderServiceLog() {
     const container = document.getElementById('serviceLogContainer');
     if (!container) return;
-
     container.innerHTML = '';
     
     if (appState.allServiceInstances.length === 0) {
         container.innerHTML = `<div class="text-center text-gray-400 py-8 italic">No entries found.</div>`;
         return;
     }
-
-    // FIXED SORTING LOGIC: Use 1 or -1 multiplier
     const sortedInstances = [...appState.allServiceInstances].sort((a, b) => {
         const col = appState.serviceLogSort.column;
         const orderMultiplier = appState.serviceLogSort.order === 'asc' ? 1 : -1;
@@ -511,12 +460,10 @@ function renderServiceLog() {
             valA = String(a[col]).toLowerCase();
             valB = String(b[col]).toLowerCase();
         }
-
         if (valA < valB) return -1 * orderMultiplier;
         if (valA > valB) return 1 * orderMultiplier;
         return 0;
     });
-
     const createTableHtml = (instances) => {
         const body = instances.length > 0 ? instances.map(inst => `
             <tr class="hover:bg-gray-50 border-b border-gray-50 last:border-none transition-colors group">
@@ -532,7 +479,6 @@ function renderServiceLog() {
                 </td>
             </tr>
         `).join('') : `<tr><td colspan="6" class="text-center text-gray-400 py-8 italic">No entries found.</td></tr>`;
-
         return `
         <div class="overflow-x-auto rounded-xl border border-gray-100 shadow-sm">
             <table class="min-w-full bg-white">
@@ -558,12 +504,9 @@ function renderServiceLog() {
             </table>
         </div>`;
     };
-
     container.innerHTML = createTableHtml(sortedInstances);
-
-    // Sort indicators update
     container.querySelectorAll('.sort-indicator').forEach(el => {
-        el.innerHTML = '<i class="fas fa-sort text-gray-300"></i>'; 
+        el.innerHTML = '<i class="fas fa-sort text-gray-300"></i>';
         if (el.dataset.sortCol === appState.serviceLogSort.column) {
             const icon = appState.serviceLogSort.order === 'asc' ? 'fa-sort-up' : 'fa-sort-down';
             el.innerHTML = `<i class="fas ${icon} text-blue-500"></i>`;
